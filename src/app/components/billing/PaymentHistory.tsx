@@ -1,55 +1,38 @@
 import { supabase } from "@/app/config/superbase.config";
 import useUser from "@/app/hooks/getUser";
-import { useEffect, useState } from "react";
-import Spinner from "../Spinner";
+import { useEffect, useRef, useState } from "react";
 import moment from "moment";
+import { Tag } from "../ui/Tag";
+import { Skeleton } from "../ui/Skeleton";
+
+const PAGE_SIZE = 12;
 
 const PaymentHistory = ({ refreshHistory }: { refreshHistory?: number }) => {
   const [payments, setpayments] = useState<{ [key: string]: any }[]>([]);
-  const [loading, setLoading] = useState(false);
-  const [initialized, setinitialized] = useState(false);
-  const [hasMore, setHasMore] = useState(true);
-  const [paginationInfo, setPaginationInfo] = useState({
-    total: 0,
-    skip: 0,
-    limit: 12,
-  });
+  const [total, setTotal] = useState(0);
+  const [loading, setLoading] = useState(true);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const requestId = useRef(0);
   const [user] = useUser();
 
-  const fetchPayments = async (loadMore = false, userSupabaseId: string) => {
-    if (loading || !userSupabaseId) return;
-    setLoading(true);
+  const fetchPayments = async (loadMore = false) => {
+    if (!user.supabaseUserId) return;
+    const mine = ++requestId.current;
+    loadMore ? setLoadingMore(true) : setLoading(true);
 
-    const skip = paginationInfo.skip;
-    const limit = paginationInfo.limit;
+    const offset = loadMore ? payments.length : 0;
 
-    let query = supabase.from("payments").select("*", { count: "exact" });
+    const { data, count, error } = await supabase
+      .from("payments")
+      .select("*", { count: "exact" })
+      .eq("supabaseUserId", user.supabaseUserId)
+      .order("createdAt", { ascending: false })
+      .range(offset, offset + PAGE_SIZE - 1);
 
-    if (userSupabaseId) {
-      query = query.eq("supabaseUserId", userSupabaseId);
-    }
-
-    //  if (filterData.status) {
-    //    query = query.eq("status", filterData.status);
-    //  }
-    //  if (filterData.title) {
-    //    const escapedTitle = escapeForILike(filterData.title);
-    //    query = query.ilike("title", `%${escapedTitle}%`);
-    //  }
-    //  if (filterData.startDate) {
-    //    query = query.gte("createdAt", filterData.startDate);
-    //  }
-    //  if (filterData.endDate) {
-    //    query = query.lte("createdAt", filterData.endDate);
-    //  }
-
-    query = query.range(skip, skip + limit - 1);
-
-    const { data, count, error } = await query;
-    setinitialized(true);
+    if (mine !== requestId.current) return;
 
     if (!error && data) {
-      const finalPayments = data.map((payment) => ({
+      const rows = data.map((payment) => ({
         id: payment.id,
         invoiceNumber: payment.invoiceNumber || "",
         amount: payment.amount || 0,
@@ -57,126 +40,101 @@ const PaymentHistory = ({ refreshHistory }: { refreshHistory?: number }) => {
         numOfCredits: payment.creditsPurchased,
         dateIssued: payment.createdAt,
       }));
-      setpayments((prev) =>
-        loadMore ? [...prev, ...finalPayments] : finalPayments
-      );
-
-      const newSkip = loadMore ? skip + limit : skip;
-
-      setPaginationInfo({
-        ...paginationInfo,
-        total: count || 0,
-        skip: newSkip,
-      });
-
-      // ✅ if no more results left
-      if (newSkip >= (count || 0)) {
-        setHasMore(false);
-      }
+      setpayments((prev) => (loadMore ? [...prev, ...rows] : rows));
+      setTotal(count || 0);
     } else {
-      console.error("Error fetching interviews:", error);
+      console.error("Error fetching payments:", error);
     }
 
     setLoading(false);
-  };
-
-  const handleScroll = (e: React.UIEvent<HTMLDivElement>) => {
-    const { scrollTop, scrollHeight, clientHeight } = e.currentTarget;
-
-    if (scrollTop + clientHeight >= scrollHeight - 50 && hasMore && !loading) {
-      fetchPayments(true, user.supabaseUserId);
-    }
+    setLoadingMore(false);
   };
 
   useEffect(() => {
-    if (user.id) {
-      setPaginationInfo({
-        total: 0,
-        skip: 0,
-        limit: 12,
-      });
-      fetchPayments(false, user.supabaseUserId);
-    }
+    if (user.id) fetchPayments(false);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [user.id, refreshHistory]);
 
+  const th = "cap px-[22px] py-3 text-left font-medium border-b border-edge";
+
   return (
-    <div className="w-full max-w-[100%] overflow-x-scroll md:overflow-x-visible divide-y divide-foreground-secondary/30 relative">
-      <div className="md:w-full w-max bg-[#f3f3f3] text-sm font-semibold text-foreground-secondary flex md:grid grid-cols-5 py-3 rounded-t-2xl md:pr-[14px]">
-        <p className="px-2 md:min-w-0 min-w-[120px]">Invoice ID</p>
-        <p className="px-2 md:min-w-0 min-w-[100px]">Amount</p>
-        <p className="px-2 md:min-w-0 min-w-[120px] md:max-w-none max-w-[120px]">
-          Credits Purchased
-        </p>
-        <p className="px-2 md:min-w-0 min-w-[100px] md:max-w-none max-w-[100px]">
-          Status
-        </p>
-        <p className="px-2 md:min-w-0 min-w-[100px]">Date Issued</p>
+    <div>
+      <div className="overflow-x-auto">
+        <table className="w-full min-w-[560px] border-collapse">
+          <thead>
+            <tr>
+              <th className={th}>Invoice ID</th>
+              <th className={th}>Amount</th>
+              <th className={th}>Credits purchased</th>
+              <th className={th}>Status</th>
+              <th className={th}>Date issued</th>
+            </tr>
+          </thead>
+          <tbody>
+            {loading
+              ? Array.from({ length: 3 }).map((_, i) => (
+                  <tr key={i} className="border-b border-hair last:border-0" aria-hidden>
+                    {[96, 56, 32, 56, 80].map((w, j) => (
+                      <td key={j} className="px-[22px] py-4">
+                        <div className="skeleton h-3.5" style={{ width: w }} />
+                      </td>
+                    ))}
+                  </tr>
+                ))
+              : payments.map((payment) => (
+                  <tr key={payment.id} className="border-b border-hair last:border-0">
+                    <td className="num px-[22px] py-3.5 text-[13px] text-[#d3d6dd]">
+                      {payment.invoiceNumber}
+                    </td>
+                    <td className="num px-[22px] py-3.5 text-[13px] text-white">
+                      $
+                      {Number(payment.amount).toLocaleString(undefined, {
+                        minimumFractionDigits: 2,
+                        maximumFractionDigits: 2,
+                      })}
+                    </td>
+                    <td className="num px-[22px] py-3.5 text-[13px] text-[#d3d6dd]">
+                      {payment.numOfCredits}
+                    </td>
+                    <td className="px-[22px] py-3.5">
+                      <Tag
+                        tone={
+                          payment.status === "paid"
+                            ? "ok"
+                            : payment.status === "failed"
+                            ? "bad"
+                            : "warn"
+                        }
+                      >
+                        {payment.status}
+                      </Tag>
+                    </td>
+                    <td className="num whitespace-nowrap px-[22px] py-3.5 text-[13px] text-[#d3d6dd]">
+                      {moment(payment.dateIssued).format("DD MMM YYYY")}
+                    </td>
+                  </tr>
+                ))}
+          </tbody>
+        </table>
       </div>
 
-      <div
-        className="w-full max-h-[40vh] md:overflow-y-scroll"
-        onScroll={handleScroll}
-      >
-        {payments.length ? (
-          <>
-            {payments.map((payment) => (
-              <div
-                key={payment.id}
-                className="w-max md:w-full text-sm text-foreground-secondary flex md:grid grid-cols-5 py-3"
-              >
-                <p className="px-2 md:min-w-0 min-w-[120px]">
-                  {payment.invoiceNumber}
-                </p>
-                <p className="px-2 md:min-w-0 min-w-[100px]">
-                  $
-                  {Number(payment.amount).toLocaleString(undefined, {
-                    maximumFractionDigits: 2,
-                  })}
-                </p>
+      {!loading && payments.length === 0 && (
+        <p className="border-t border-hair px-[22px] py-8 text-center text-sm text-mute">
+          No payments yet.
+        </p>
+      )}
 
-                <p className="px-2 md:min-w-0 min-w-[120px] md:max-w-none max-w-[120px]">
-                  {payment.numOfCredits}
-                </p>
-
-                <div className="px-2 capitalize md:min-w-0 min-w-[100px] md:max-w-none max-w-[100px]">
-                  <p
-                    className={`${
-                      payment.status === "paid"
-                        ? "bg-[#10B981]/10 text-[#10B981]"
-                        : payment.status === "failed"
-                        ? "bg-red-500/10 text-red-500"
-                        : "bg-primary/10 text-primary"
-                    } px-1.5 py-[2px] rounded-sm w-max`}
-                  >
-                    {payment.status}
-                  </p>
-                </div>
-
-                <p className="px-2 md:min-w-0 min-w-[100px]">
-                  {moment(payment.dateIssued).format("DD-MM-YYYY")}
-                </p>
-              </div>
-            ))}
-          </>
-        ) : initialized ? (
-          <div className="w-full py-10 flex flex-col items-center justify-center">
-            <p className="text-foreground-secondary text-sm">
-              No payment history available.
-            </p>
-          </div>
-        ) : (
-          ""
-        )}
-
-        {loading && (
-          <div className="w-full text-center text-sm">
-            <span className="inline-block align-middle mr-2">
-              <Spinner />
-            </span>
-            Fetching Payments...
-          </div>
-        )}
-      </div>
+      {!loading && payments.length < total && (
+        <div className="flex justify-center border-t border-hair p-3.5">
+          <button
+            onClick={() => fetchPayments(true)}
+            disabled={loadingMore}
+            className="btn-secondary h-9"
+          >
+            {loadingMore ? "Loading…" : "Load more"}
+          </button>
+        </div>
+      )}
     </div>
   );
 };

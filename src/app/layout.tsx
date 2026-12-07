@@ -1,22 +1,22 @@
 import type { Metadata } from "next";
-import { Geist, Lato } from "next/font/google";
+import { Inter, JetBrains_Mono } from "next/font/google";
+import { Toaster } from "react-hot-toast";
 import "./globals.css";
 
-const geistSans = Geist({
-  variable: "--font-geist-sans",
+const inter = Inter({
+  variable: "--font-inter",
   subsets: ["latin"],
 });
 
-const lato = Lato({
-  variable: "--font-lato",
-  weight: ["400", "700", "900"],
+const jetbrains = JetBrains_Mono({
+  variable: "--font-jetbrains",
   subsets: ["latin"],
 });
 
 export const metadata: Metadata = {
-  title: "Dacruiter",
+  title: "Danq",
   description:
-    "AI-powered recruitment platform that helps companies and recruiters automate interviews, screen candidates faster, and gain data-driven insights to hire the best talent with less time and effort.",
+    "AI voice interviews. An AI interviewer asks your questions out loud, then scores each answer against your rubric with the candidate's own words as proof.",
 };
 
 export default function RootLayout({
@@ -25,9 +25,24 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en">
-      <body className={`${geistSans.variable} ${lato.variable} antialiased`}>
+    <html lang="en" className={`${inter.variable} ${jetbrains.variable}`}>
+      <body className="font-sans antialiased">
         {children}
+        <Toaster
+          position="top-right"
+          toastOptions={{
+            duration: 3000,
+            style: {
+              background: "#1a1f2a",
+              color: "#e7e9ee",
+              border: "1px solid #2a303d",
+              borderRadius: "10px",
+              fontSize: "14px",
+            },
+            success: { iconTheme: { primary: "#c6f432", secondary: "#07080b" } },
+            error: { iconTheme: { primary: "#f2716b", secondary: "#07080b" } },
+          }}
+        />
       </body>
     </html>
   );

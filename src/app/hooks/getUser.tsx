@@ -14,6 +14,13 @@ type User = {
   profileImage: string;
 };
 
+const REFRESH_EVENT = "danq:user-refresh";
+
+/** Ask every mounted useUser() to reload, e.g. after credits change. */
+export const refreshUser = () => {
+  if (typeof window !== "undefined") window.dispatchEvent(new Event(REFRESH_EVENT));
+};
+
 const useUser = () => {
   const [dbUser, setdbUser] = useState<User>({
     email: "",
@@ -49,6 +56,8 @@ const useUser = () => {
 
   useEffect(() => {
     getUser();
+    window.addEventListener(REFRESH_EVENT, getUser);
+    return () => window.removeEventListener(REFRESH_EVENT, getUser);
   }, []);
 
   return [dbUser];

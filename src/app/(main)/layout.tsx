@@ -6,7 +6,7 @@ export default function Layout({
   children: React.ReactNode;
 }>) {
   return (
-    <div className={`font-sans h-screen w-full flex relative`}>
+    <div className="relative flex h-screen w-full bg-app font-sans">
       <DasboardWrapper>{children}</DasboardWrapper>
     </div>
   );

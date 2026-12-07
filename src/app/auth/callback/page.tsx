@@ -1,10 +1,11 @@
 "use client";
 import { supabase } from "@/app/config/superbase.config";
 import { getDBUser } from "@/app/helpers/user";
-import { TbMoodSadDizzy } from "react-icons/tb";
-import { BiLoaderAlt } from "react-icons/bi";
+import { LuTriangleAlert } from "react-icons/lu";
 import React, { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
+import Link from "next/link";
+import { Skeleton } from "@/app/components/ui/Skeleton";
 
 const Callback = () => {
   const [loading, setloading] = useState(true);
@@ -49,19 +50,29 @@ const Callback = () => {
 
   if (error) {
     return (
-      <div className="w-full h-[350px] flex flex-col justify-center items-center space-y-4 text-red-500">
-        <TbMoodSadDizzy className="text-3xl" />
-        <p className="text-lg  font-medium">
-          Failed to retrieve user information
-        </p>
+      <div role="alert" className="flex flex-col items-start gap-3">
+        <span className="grid h-10 w-10 place-items-center rounded-[10px] bg-bad/12 text-bad">
+          <LuTriangleAlert className="text-xl" />
+        </span>
+        <div>
+          <h1 className="text-xl font-bold tracking-[-0.02em]">Couldn&apos;t sign you in</h1>
+          <p className="mt-1.5 text-sm text-mute">Failed to retrieve user information.</p>
+        </div>
+        <Link href="/auth/login" className="btn h-11 w-full">
+          Back to log in
+        </Link>
       </div>
     );
   }
 
   return (
-    <div className="w-full h-[350px] flex flex-col justify-center items-center space-y-4 text-foreground-secondary">
-      <BiLoaderAlt className="text-3xl animate-spin" />
-      <p className="text-lg  font-medium">Processing Information</p>
+    <div role="status" aria-live="polite" className="flex flex-col gap-4">
+      <div>
+        <h1 className="text-xl font-bold tracking-[-0.02em]">Signing you in</h1>
+        <p className="mt-1.5 text-sm text-mute">Processing information…</p>
+      </div>
+      <Skeleton className="h-11 w-full" />
+      <Skeleton className="h-3 w-2/3" />
     </div>
   );
 };

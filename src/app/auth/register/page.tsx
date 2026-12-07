@@ -4,8 +4,9 @@ import { supabase } from "@/app/config/superbase.config";
 import { FcGoogle } from "react-icons/fc";
 import { getDBUser } from "@/app/helpers/user";
 import { useRouter } from "next/navigation";
-import toast, { Toaster } from "react-hot-toast";
+import toast from "react-hot-toast";
 import Link from "next/link";
+import Spinner from "@/app/components/Spinner";
 
 export default function RegisterPage() {
   const [email, setEmail] = useState("");
@@ -55,20 +56,50 @@ export default function RegisterPage() {
   };
 
   return (
-    <form onSubmit={handleRegister}>
-      <Toaster />
-      <h2 className="text-2xl font-bold mb-6 text-primary font-lato">
-        Register
-      </h2>
+    <form onSubmit={handleRegister} className="flex flex-col gap-[18px]">
+      <div>
+        <h1 className="text-2xl font-bold tracking-[-0.02em]">Create an account</h1>
+        <p className="mt-1.5 text-sm text-mute">You get 5 free credits to start.</p>
+      </div>
 
-      <div className="mb-4">
-        <label className="block text-label mb-2" htmlFor="email">
+      <button
+        type="button"
+        className="btn-secondary h-11 w-full"
+        disabled={loading}
+        onClick={async () => {
+          setLoading(true);
+          setError(null);
+          setSuccess(false);
+          const { error, data } = await supabase.auth.signInWithOAuth({
+            provider: "google",
+            options: {
+              redirectTo: `${process.env.NEXT_PUBLIC_WEB_URL}/auth/callback`,
+            },
+          });
+          if (error) setError(error.message);
+          console.log(data);
+          setLoading(false);
+        }}
+      >
+        <FcGoogle className="text-lg" />
+        Continue with Google
+      </button>
+
+      <div className="flex items-center gap-2.5 text-xs text-mute">
+        <span className="h-px flex-1 bg-edge" />
+        or
+        <span className="h-px flex-1 bg-edge" />
+      </div>
+
+      <div>
+        <label className="label !mb-1.5" htmlFor="email">
           Email
         </label>
         <input
           id="email"
           type="email"
-          className="w-full formInput"
+          className="field"
+          placeholder="you@company.com"
           value={email}
           onChange={(e) => setEmail(e.target.value)}
           required
@@ -76,72 +107,44 @@ export default function RegisterPage() {
         />
       </div>
 
-      <div className="mb-6">
-        <label className="block text-label mb-2" htmlFor="password">
+      <div>
+        <label className="label !mb-1.5" htmlFor="password">
           Password
         </label>
         <input
           id="password"
           type="password"
-          className="w-full formInput"
+          className="field"
+          placeholder="••••••••"
           value={password}
           onChange={(e) => setPassword(e.target.value)}
           required
           autoComplete="new-password"
         />
       </div>
-      {error && <div className="mb-4 text-red-600 text-sm">{error}</div>}
 
-      {/* {success && (
-        <div className="mb-4 text-success text-sm">
-          Registration successful! Check your email to confirm.
-        </div>
-      )} */}
+      {error && (
+        <p role="alert" className="error-text !mt-0">
+          {error}
+        </p>
+      )}
 
-      <button type="submit" className="w-full base-button" disabled={loading}>
-        {loading ? "Registering..." : "Register"}
+      <button type="submit" className="btn h-11 w-full" disabled={loading}>
+        {loading ? (
+          <>
+            <Spinner /> Creating account…
+          </>
+        ) : (
+          "Create account"
+        )}
       </button>
 
-      <div className="flex items-center my-6">
-        <hr className="flex-grow border-t border-gray-300" />
-        <span className="mx-4 text-gray-500 text-sm">or</span>
-        <hr className="flex-grow border-t border-gray-300" />
-      </div>
-
-      <div className="mt-6">
-        <button
-          type="button"
-          className="base-button bg-primary-blue w-full flex items-center justify-center space-x-3"
-          disabled={loading}
-          onClick={async () => {
-            setLoading(true);
-            setError(null);
-            setSuccess(false);
-            const { error, data } = await supabase.auth.signInWithOAuth({
-              provider: "google",
-              options: {
-                redirectTo: `${process.env.NEXT_PUBLIC_WEB_URL}/auth/callback`,
-              },
-            });
-            if (error) setError(error.message);
-            console.log(data);
-            setLoading(false);
-          }}
-        >
-          <FcGoogle className="text-xl" />
-          <p>Continue with Google</p>
-        </button>
-      </div>
-
-      <div className="mt-4 text-center">
-        <span className="text-sm text-gray-600">Already have an account?</span>
-        <Link
-          href="/auth/login"
-          className="ml-2 text-sm text-primary-blue font-semibold hover:underline"
-        >
-          Login
+      <p className="text-center text-[13px] text-mute">
+        Have an account?{" "}
+        <Link href="/auth/login" className="text-signal hover:underline">
+          Log in
         </Link>
-      </div>
+      </p>
     </form>
   );
 }

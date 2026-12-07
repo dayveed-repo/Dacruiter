@@ -1,111 +1,211 @@
 @import "tailwindcss";
 
-:root {
-  --background: #ffffff;
-  --primary: #e96100;
-  --secondary: #f4d25e;
-  --primary-blue: #111727;
-  --foreground: #161616;
-  --foreground-secondary: #8a8a8a;
+/* ───────────────────────────────────────────────────────────
+   Signal design system
+   Dark, dense, calm. One lime accent marks the thing that
+   needs you: the primary action and live states.
+   ─────────────────────────────────────────────────────────── */
+
+@theme {
+  /* surfaces */
+  --color-canvas: #07080b;
+  --color-app: #0b0d12;
+  --color-panel: #12151c;
+  --color-raised: #1a1f2a;
+  --color-edge: #232835;
+  --color-line: #2a303d;
+  --color-hair: #1c2029;
+  /* text */
+  --color-ink: #e7e9ee;
+  --color-soft: #b7bcc8;
+  --color-mute: #8b91a0;
+  --color-dim: #5a6070;
+  /* accent + status */
+  --color-signal: #c6f432;
+  --color-ok: #5be3a9;
+  --color-warn: #f5c451;
+  --color-bad: #f2716b;
+  --color-info: #8fb0ff;
+
+  --font-sans: var(--font-inter), system-ui, sans-serif;
+  --font-mono: var(--font-jetbrains), ui-monospace, monospace;
+
+  /* legacy names, kept so nothing un-migrated renders unreadable */
+  --color-primary: #c6f432;
+  --color-foreground: #e7e9ee;
+  --color-foreground-secondary: #8b91a0;
+  --color-secondary: #1a1f2a;
+  --color-primary-blue: #e7e9ee;
+  --color-background: #0b0d12;
 }
 
-/* @media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
-} */
-
-@theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --color-secondary: var(--secondary);
-  --color-foreground-secondary: var(--foreground-secondary);
-  --color-primary: var(--primary);
-  --color-primary-blue: var(--primary-blue);
-  --font-sans: var(--font-geist-sans);
-  --font-lato: var(--font-lato);
-}
-
-@layer components {
-  .base-button {
-    @apply p-3 text-sm font-semibold text-white bg-primary rounded-full cursor-pointer;
-  }
-  .base-outline {
-    @apply p-3 text-sm font-semibold text-primary bg-transparent border border-primary rounded-full cursor-pointer;
-  }
-
-  .formInput {
-    @apply w-full px-3 py-1.5 border rounded focus:outline-none focus:border-none focus:ring-2 focus:ring-primary border-gray-300 text-sm;
-  }
-
-  .formLabel {
-    @apply block text-sm font-medium text-foreground mb-2;
-  }
-
-  .modal {
-    @apply fixed inset-0 bg-black/10 backdrop-blur-md flex items-center justify-center z-50 w-full h-screen;
-  }
-
-  .modal-body {
-    @apply bg-white p-8 rounded-lg max-w-[90%] md:min-w-[500px] shadow-lg relative max-h-[90%] overflow-y-auto;
-  }
-
-  .modal-header {
-    @apply flex items-center mb-6 w-full relative justify-between;
-  }
-
-  .modal-title {
-    @apply text-xl font-semibold;
-  }
-
-  .modal-close {
-    @apply text-xl text-gray-500 hover:text-gray-700 focus:outline-none cursor-pointer;
-  }
-}
-
-* {
+html {
+  color-scheme: dark;
   scroll-behavior: smooth;
 }
 
-.logo {
-  background: linear-gradient(184deg, #e96100 44%, #f4d25e 91%);
-  color: transparent;
-  -webkit-background-clip: text;
-  background-clip: text;
-  -webkit-text-fill-color: transparent;
+body {
+  background: var(--color-app);
+  color: var(--color-ink);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
 }
 
-body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+:focus-visible {
+  outline: 2px solid var(--color-signal);
+  outline-offset: 2px;
+}
+
+::selection {
+  background: rgba(198, 244, 50, 0.28);
+}
+
+/* dark scrollbars */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: #2a303d transparent;
+}
+
+@layer components {
+  /* ── surfaces ── */
+  .panel {
+    @apply bg-panel border border-edge rounded-xl;
+  }
+  .panel-dashed {
+    @apply border border-dashed border-line rounded-xl;
+  }
+
+  /* ── type helpers ── */
+  .cap {
+    @apply font-mono text-[11px] font-medium uppercase tracking-[0.06em] text-mute;
+  }
+  .num {
+    @apply font-mono tabular-nums;
+  }
+
+  /* ── buttons ── */
+  .btn {
+    @apply inline-flex h-10 cursor-pointer items-center justify-center gap-2 rounded-[10px] bg-signal px-4 text-sm font-semibold text-canvas transition-[filter,opacity] hover:brightness-95 disabled:cursor-not-allowed disabled:opacity-50;
+  }
+  .btn-lg {
+    @apply h-12 px-5 text-[15px];
+  }
+  .btn-secondary {
+    @apply inline-flex h-10 cursor-pointer items-center justify-center gap-2 rounded-[10px] border border-line bg-raised px-4 text-sm font-medium text-ink transition-colors hover:bg-[#222838] disabled:cursor-not-allowed disabled:opacity-50;
+  }
+  .btn-ghost {
+    @apply inline-flex h-9 cursor-pointer items-center justify-center gap-2 rounded-lg border border-line px-3 text-[13px] font-medium text-ink transition-colors hover:bg-raised disabled:cursor-not-allowed disabled:opacity-50;
+  }
+  .btn-danger {
+    @apply inline-flex h-10 cursor-pointer items-center justify-center gap-2 rounded-[10px] border border-bad/45 px-4 text-sm font-medium text-bad transition-colors hover:bg-bad/10 disabled:cursor-not-allowed disabled:opacity-50;
+  }
+  .btn-danger-solid {
+    @apply inline-flex h-10 cursor-pointer items-center justify-center gap-2 rounded-[10px] bg-bad px-4 text-sm font-semibold text-canvas transition-[filter] hover:brightness-95 disabled:cursor-not-allowed disabled:opacity-50;
+  }
+  .icon-btn {
+    @apply grid h-8 w-8 cursor-pointer place-items-center rounded-lg text-mute transition-colors hover:bg-raised hover:text-ink disabled:cursor-not-allowed disabled:opacity-35 disabled:hover:bg-transparent disabled:hover:text-mute;
+  }
+
+  /* ── form controls ── */
+  .field {
+    @apply h-[42px] w-full rounded-[10px] border border-line bg-[#0e1117] px-3 text-sm text-ink placeholder:text-dim transition-shadow focus:border-signal focus:outline-none focus:ring-[3px] focus:ring-signal/15 disabled:cursor-not-allowed disabled:bg-[#10131a] disabled:text-dim;
+  }
+  textarea.field {
+    @apply h-auto min-h-[112px] py-2.5 leading-6;
+  }
+  .field-invalid {
+    @apply border-bad focus:border-bad focus:ring-bad/15;
+  }
+  .label {
+    @apply mb-2 block text-[13px] font-medium text-soft;
+  }
+  .help {
+    @apply mt-1.5 text-xs text-mute;
+  }
+  .error-text {
+    @apply mt-1.5 text-xs text-bad;
+  }
+
+  /* ── chips and tags ── */
+  .chip {
+    @apply inline-flex h-8 cursor-pointer select-none items-center gap-1.5 rounded-full border border-line px-3.5 text-[13px] font-medium text-soft transition-colors hover:border-[#3a4150];
+  }
+  .chip-sm {
+    @apply h-7 px-3 text-xs;
+  }
+  .chip-on {
+    @apply border-signal bg-signal/10 text-signal hover:border-signal;
+  }
+  .tag {
+    @apply inline-flex h-[22px] items-center gap-1.5 whitespace-nowrap rounded-md px-2 font-mono text-[11px] font-medium uppercase tracking-[0.04em];
+  }
+  .tag-ok {
+    @apply bg-ok/12 text-ok;
+  }
+  .tag-warn {
+    @apply bg-warn/12 text-warn;
+  }
+  .tag-bad {
+    @apply bg-bad/12 text-bad;
+  }
+  .tag-info {
+    @apply bg-info/14 text-info;
+  }
+  .tag-neutral {
+    @apply bg-edge text-soft;
+  }
+  .tag-active {
+    @apply bg-signal/12 text-signal;
+  }
+
+  /* ── skeleton ── */
+  .skeleton {
+    @apply animate-pulse rounded-md bg-raised;
+  }
+
+  /* ── modal ── */
+  .modal {
+    @apply fixed inset-0 z-50 flex h-screen w-full items-center justify-center bg-black/60 p-4 backdrop-blur-sm;
+  }
+  .modal-body {
+    @apply relative max-h-[90%] w-full max-w-md overflow-y-auto rounded-[14px] border border-line bg-[#151922] p-6 shadow-[0_24px_60px_rgba(0,0,0,0.55)];
+  }
+  .modal-header {
+    @apply mb-4 flex w-full items-center justify-between;
+  }
+  .modal-title {
+    @apply text-lg font-semibold text-ink;
+  }
+  .modal-close {
+    @apply grid h-8 w-8 cursor-pointer place-items-center rounded-lg text-mute transition-colors hover:bg-raised hover:text-ink focus:outline-none;
+  }
 }
 
 .gut-scrollbar {
   scrollbar-gutter: stable overlay;
 }
 
-.gradient-section {
-  background: linear-gradient(
-    to bottom,
-    transparent 0%,
-    #f4d45e6d 30%,
-    #f4d45ea9 70%,
-    transparent 100%
-  );
-}
-
-@keyframes shrikandexpand {
+/* live: AI interviewer speaking */
+@keyframes signal-pulse {
   0%,
   100% {
     transform: scale(1);
+    opacity: 0.55;
   }
   50% {
-    transform: scale(1.35);
+    transform: scale(1.18);
+    opacity: 0.15;
   }
 }
 
-.speaking {
-  animation: shrikandexpand 2s ease-in-out 0.6s infinite;
+.speaking-ring {
+  animation: signal-pulse 1.8s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .speaking-ring,
+  .animate-pulse,
+  .animate-spin {
+    animation: none;
+  }
 }

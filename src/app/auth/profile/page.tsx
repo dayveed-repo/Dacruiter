@@ -1,11 +1,11 @@
 "use client";
 import { bucketName, supabase } from "@/app/config/superbase.config";
-import Image from "next/image";
 import React, { FormEvent, useState } from "react";
-import { FaCamera } from "react-icons/fa";
-import toast, { Toaster } from "react-hot-toast";
+import { LuCamera } from "react-icons/lu";
+import toast from "react-hot-toast";
 import { saveDBUser } from "@/app/helpers/user";
 import { useRouter } from "next/navigation";
+import Spinner from "@/app/components/Spinner";
 
 const Profile = () => {
   const [preview, setPreview] = useState<string | null>(null);
@@ -103,55 +103,53 @@ const Profile = () => {
   };
 
   return (
-    <form className="w-full" onSubmit={submitProfile}>
-      <Toaster />
-      <h2 className="text-2xl font-bold mb-6 text-primary font-lato">
-        Profile
-      </h2>
-
-      <div className="mb-5">
-        <div className="flex flex-col items-center w-full">
-          <label className="block mb-2" htmlFor="profileImage">
-            <div className="relative cursor-pointer w-max h-max">
-              {!preview ? (
-                <div className="bg-gradient-to-br from-secondary/50 to-primary w-[100px] h-[100px] rounded-full relative" />
-              ) : (
-                <Image
-                  src={preview || ""}
-                  alt={"user"}
-                  height={0}
-                  width={0}
-                  unoptimized
-                  className="w-[100px] h-[100px] object-cover rounded-full relative"
-                />
-              )}
-
-              <FaCamera className="absolute bottom-[-6px] left-[40%] text-base text-gray-600" />
-            </div>
-          </label>
-
-          <p className="text-label">Profile Image</p>
-        </div>
-
-        <input
-          type="file"
-          id="profileImage"
-          name="profileImage"
-          accept="image/*"
-          hidden
-          onChange={handleFileChange}
-        />
+    <form className="flex flex-col gap-[18px]" onSubmit={submitProfile}>
+      <div>
+        <h1 className="text-2xl font-bold tracking-[-0.02em]">Set up your profile</h1>
+        <p className="mt-1.5 text-sm text-mute">One step before your dashboard.</p>
       </div>
 
-      <div className="mb-5">
-        <label className="block text-label mb-2" htmlFor="username">
+      <label
+        htmlFor="profileImage"
+        className="flex cursor-pointer items-center gap-3.5 focus-within:outline-2 focus-within:outline-signal"
+      >
+        {preview ? (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img
+            src={preview}
+            alt="Your profile"
+            className="h-16 w-16 shrink-0 rounded-full object-cover"
+          />
+        ) : (
+          <span className="grid h-16 w-16 shrink-0 place-items-center rounded-full border border-dashed border-[#3a4150] bg-raised text-mute">
+            <LuCamera className="text-[22px]" />
+          </span>
+        )}
+        <span>
+          <span className="block text-sm font-medium">Profile photo</span>
+          <span className="mt-0.5 block text-xs text-mute">
+            {uploading ? "Uploading…" : "Optional · click to upload"}
+          </span>
+        </span>
+      </label>
+      <input
+        type="file"
+        id="profileImage"
+        name="profileImage"
+        accept="image/*"
+        className="sr-only"
+        onChange={handleFileChange}
+      />
+
+      <div>
+        <label className="label !mb-1.5" htmlFor="username">
           Username
         </label>
         <input
           type="text"
           id="username"
           name="username"
-          className="w-full formInput"
+          className="field"
           placeholder="Enter your username"
           value={profileData.username}
           onChange={(e) => {
@@ -160,15 +158,15 @@ const Profile = () => {
         />
       </div>
 
-      <div className="mb-8">
-        <label className="block text-label mb-2" htmlFor="gender">
+      <div>
+        <label className="label !mb-1.5" htmlFor="gender">
           Gender
         </label>
 
         <select
           id="gender"
           name="gender"
-          className="w-full formInput"
+          className="field"
           value={profileData.gendder}
           onChange={(e) => {
             setprofileData({ ...profileData, gendder: e.target.value });
@@ -181,8 +179,14 @@ const Profile = () => {
         </select>
       </div>
 
-      <button type="submit" className="w-full base-button" disabled={saving}>
-        {saving ? "Processing..." : "Submit"}
+      <button type="submit" className="btn h-11 w-full" disabled={saving || uploading}>
+        {saving ? (
+          <>
+            <Spinner /> Saving…
+          </>
+        ) : (
+          "Continue to dashboard"
+        )}
       </button>
     </form>
   );

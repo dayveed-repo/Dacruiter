@@ -1,16 +1,15 @@
-"use client";
-import Lottie from "lottie-react";
 import React from "react";
-import loaderAnimaton from "../success-ui.json";
+import { LuCheck } from "react-icons/lu";
 
+/** Lime check inside two soft rings. Static, no animation library. */
 const SuccessInterview = () => {
   return (
-    <div className="h-[200px] w-[200px] flex items-center justify-center relative">
-      <Lottie
-        animationData={loaderAnimaton}
-        style={{ scale: 1 }}
-        loop={false}
-      />
+    <div className="relative grid h-[120px] w-[120px] place-items-center" aria-hidden>
+      <span className="absolute inset-0 rounded-full border border-signal/20" />
+      <span className="absolute inset-4 rounded-full border border-signal/30" />
+      <span className="grid h-16 w-16 place-items-center rounded-full bg-signal text-canvas">
+        <LuCheck className="text-3xl" strokeWidth={2.6} />
+      </span>
     </div>
   );
 };

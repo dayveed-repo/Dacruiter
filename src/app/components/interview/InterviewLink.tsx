@@ -1,35 +1,28 @@
-import React from "react";
-import { TfiTimer } from "react-icons/tfi";
-import { HiOutlineClipboardList } from "react-icons/hi";
-import { LuCalendarClock } from "react-icons/lu";
-import { IoMdShareAlt } from "react-icons/io";
+"use client";
 import moment from "moment";
-import toast, { Toaster } from "react-hot-toast";
-import { MdContentCopy } from "react-icons/md";
-import { config } from "@/app/config/toast";
+import React from "react";
+import toast from "react-hot-toast";
+import { LuCopy, LuShare } from "react-icons/lu";
 
-const InterviewLink = ({
+/** Link row with Copy and Share, shared by the create-success and detail screens. */
+export const LinkActions = ({
   title,
-  duration,
-  numOfQuestions,
-  expDate,
   interviewId,
+  size = "lg",
 }: {
   title: string;
-  duration: string;
-  numOfQuestions: number;
-  expDate: string;
   interviewId: string;
+  size?: "lg" | "sm";
 }) => {
   const interviewUrl = `${process.env.NEXT_PUBLIC_WEB_URL}/interview/${interviewId}`;
+  const shownUrl = interviewUrl.replace(/^https?:\/\//, "");
 
   const handleCopyLink = async () => {
     try {
       await navigator.clipboard.writeText(interviewUrl);
-      toast.success("Link copied to clipboard", config);
+      toast.success("Link copied to clipboard");
     } catch (err) {
-      // Optionally, handle error
-      toast.success("Failed to copy link", config);
+      toast.error("Failed to copy link");
     }
   };
 
@@ -41,62 +34,72 @@ const InterviewLink = ({
           url: interviewUrl,
         });
       } catch (err) {
-        // Optionally, handle error
+        // The user closed the share sheet.
       }
     } else {
       handleCopyLink();
-      // Optionally, show fallback feedback
     }
   };
 
+  const big = size === "lg";
+
   return (
-    <div className="mt-10">
-      <Toaster />
-      <h3>Interview Link</h3>
+    <div className="flex flex-wrap items-center gap-2.5">
+      <div
+        title={interviewUrl}
+        className={`num flex min-w-0 flex-1 basis-[220px] items-center truncate rounded-[10px] border border-line bg-app px-4 text-ink ${
+          big ? "h-12 text-sm" : "h-9 rounded-lg px-3 text-xs text-soft"
+        }`}
+      >
+        <span className="truncate">{shownUrl}</span>
+      </div>
+      <button onClick={handleCopyLink} className={big ? "btn !h-12" : "btn-ghost"} aria-label="Copy link">
+        <LuCopy className={big ? "text-base" : "text-sm"} />
+        {big ? "Copy link" : <span className="sr-only">Copy link</span>}
+      </button>
+      <button onClick={handleShare} className={big ? "btn-secondary !h-12" : "btn-ghost"}>
+        <LuShare className={big ? "text-base" : "text-sm"} />
+        Share
+      </button>
+    </div>
+  );
+};
 
-      <div className="mt-2 flex flex-wrap md:flex-nowrap gap-2 items-center pb-3 border-b border-foreground-secondary/30">
-        <p className="w-[85%] md:w-auto p-2 bg-primary/15 rounded-xl text-xs text-primary-blue">
-          {interviewUrl}
+const Stat = ({ label, value }: { label: string; value: string }) => (
+  <div className="panel flex flex-col gap-2 px-5 py-[18px]">
+    <span className="cap">{label}</span>
+    <b className="num text-[22px] font-medium text-white">{value}</b>
+  </div>
+);
+
+const InterviewLink = ({
+  title,
+  duration,
+  numOfQuestions,
+  expDate,
+  interviewId,
+}: {
+  title: string;
+  duration: number | string;
+  numOfQuestions: number;
+  expDate: string;
+  interviewId: string;
+}) => {
+  return (
+    <div className="flex flex-col gap-7">
+      <div className="panel flex flex-col gap-3.5 p-[22px]">
+        <p className="cap">Interview link</p>
+        <LinkActions title={title} interviewId={interviewId} />
+        <p className="text-xs text-mute">
+          Share opens your device&apos;s share sheet. Where that isn&apos;t available, it copies the
+          link.
         </p>
-
-        <MdContentCopy
-          className="text-lg text-primary cursor-pointer mr-auto ml-2 min-w-[20px]"
-          onClick={handleCopyLink}
-        />
-
-        <button
-          onClick={handleShare}
-          className="base-button p-2 flex items-center justify-center space-x-2 rounded-lg w-[28%] md:w-auto"
-        >
-          <IoMdShareAlt className="text-xl" />
-          Share
-        </button>
       </div>
 
-      <div className="grid grid-cols-2 md:flex md:items-center gap-4 mt-5">
-        <div className="flex items-center space-x-1.5">
-          <TfiTimer className="text-foreground-secondary" />
-          <h4 className="text-xs font-medium text-foreground-secondary">
-            Duration: <span className="text-semibold">{duration} mins</span>
-          </h4>
-        </div>
-
-        <div className="flex items-center space-x-1.5">
-          <HiOutlineClipboardList className="text-foreground-secondary" />
-          <h4 className="text-xs font-medium text-foreground-secondary">
-            Questions: <span className="text-semibold">{numOfQuestions}</span>
-          </h4>
-        </div>
-
-        <div className="flex items-center space-x-1.5">
-          <LuCalendarClock className="text-foreground-secondary" />
-          <h4 className="text-xs font-medium text-foreground-secondary">
-            Expiration Date:{" "}
-            <span className="text-semibold">
-              {moment(expDate).format("DD MMM, YYYY")}
-            </span>
-          </h4>
-        </div>
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+        <Stat label="Duration" value={`${duration} min`} />
+        <Stat label="Questions" value={String(numOfQuestions)} />
+        <Stat label="Expires" value={moment(expDate).format("DD MMM YYYY")} />
       </div>
     </div>
   );

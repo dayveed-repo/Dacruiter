@@ -5,31 +5,30 @@ const CreditProgressBar = ({
   totalCredits: number;
   totalUsed: number;
 }) => {
+  const pct = totalCredits > 0 ? Math.min(100, Math.max(0, (totalUsed / totalCredits) * 100)) : 0;
+
   return (
-    <div className="space-y-1.5">
-      <div className="flex items-center justify-between">
-        <p className="text-base text-foreground font-semibold">
-          {Number(totalUsed).toLocaleString()}
-        </p>
-        <p className="text-base text-foreground font-semibold">
-          {Number(totalCredits).toLocaleString()}
-        </p>
+    <div className="flex flex-col gap-3">
+      <div className="flex justify-between text-[13px]">
+        <span>
+          <span className="num text-white">{Number(totalUsed).toLocaleString()}</span>{" "}
+          <span className="text-mute">total used credits</span>
+        </span>
+        <span>
+          <span className="num text-white">{Number(totalCredits).toLocaleString()}</span>{" "}
+          <span className="text-mute">total credit limit</span>
+        </span>
       </div>
 
-      <div className="h-3 w-full bg-primary/10 rounded-full">
-        <div
-          className="h-3 bg-primary rounded-full"
-          style={{ width: `${(totalUsed / totalCredits) * 100}%` }}
-        ></div>
-      </div>
-
-      <div className="flex items-center justify-between">
-        <p className="text-sm text-foreground-secondary font-medium">
-          Total Used Credits
-        </p>
-        <p className="text-sm text-foreground-secondary font-medium">
-          Total Credit Limit
-        </p>
+      <div
+        className="h-2.5 overflow-hidden rounded-[5px] bg-hair"
+        role="progressbar"
+        aria-valuemin={0}
+        aria-valuemax={totalCredits}
+        aria-valuenow={totalUsed}
+        aria-label="Credits used"
+      >
+        <div className="h-full rounded-[5px] bg-signal" style={{ width: `${pct}%` }} />
       </div>
     </div>
   );

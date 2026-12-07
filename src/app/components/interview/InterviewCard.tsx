@@ -1,13 +1,28 @@
-import { config } from "@/app/config/toast";
 import moment from "moment";
 import Link from "next/link";
 import React from "react";
 import toast from "react-hot-toast";
-import { FaUser } from "react-icons/fa6";
-import { HiOutlineClipboardList } from "react-icons/hi";
-import { IoMdShareAlt } from "react-icons/io";
-import { MdArrowForward, MdContentCopy } from "react-icons/md";
-import { TfiTimer } from "react-icons/tfi";
+import { LuCopy, LuShare } from "react-icons/lu";
+import { InterviewStatusTag } from "../ui/Tag";
+import { Skeleton } from "../ui/Skeleton";
+
+export const InterviewCardSkeleton = () => (
+  <div className="panel flex flex-col gap-3.5 p-5" role="status" aria-label="Loading interview">
+    <div className="flex items-start justify-between gap-3">
+      <div className="space-y-2">
+        <Skeleton className="h-5 w-48" />
+        <Skeleton className="h-3 w-28" />
+      </div>
+      <Skeleton className="h-[22px] w-14" />
+    </div>
+    <div className="space-y-2">
+      <Skeleton className="h-3 w-full" />
+      <Skeleton className="h-3 w-4/5" />
+    </div>
+    <Skeleton className="h-3 w-56" />
+    <Skeleton className="h-[34px] w-full" />
+  </div>
+);
 
 const InterviewCard = ({
   title,
@@ -31,14 +46,14 @@ const InterviewCard = ({
   numberOfCandidates?: number;
 }) => {
   const interviewUrl = `${process.env.NEXT_PUBLIC_WEB_URL}/interview/${interviewId}`;
+  const shownUrl = interviewUrl.replace(/^https?:\/\//, "");
 
   const handleCopyLink = async () => {
     try {
       await navigator.clipboard.writeText(interviewUrl);
-      toast.success("Link copied to clipboard", config);
+      toast.success("Link copied to clipboard");
     } catch (err) {
-      // Optionally, handle error
-      toast.success("Failed to copy link", config);
+      toast.error("Failed to copy link");
     }
   };
 
@@ -50,101 +65,78 @@ const InterviewCard = ({
           url: interviewUrl,
         });
       } catch (err) {
-        // Optionally, handle error
+        // The user closed the share sheet.
       }
     } else {
       handleCopyLink();
-      // Optionally, show fallback feedback
     }
   };
 
   return (
-    <div className="bg-white shadow-sm rounded-lg p-4">
-      <h4 className="text-xl font-lato font-semibold">{title}</h4>
-
-      <div className="flex items-center justify-between mt-2">
-        <p className="text-sm text-foreground-secondary">
-          {moment(createdAt).format("DD MMM, YYYY")}
-        </p>
-
-        <div
-          className={`${
-            status === "active"
-              ? "text-[#10B981] bg-[#10B981]/10"
-              : "text-foreground-secondary bg-foreground-secondary/10"
-          } px-3 py-1 rounded-full text-xs font-medium capitalize ml-4`}
-        >
-          {status}
+    <article className="panel flex flex-col gap-3.5 p-5">
+      <div className="flex items-start justify-between gap-3">
+        <div className="min-w-0">
+          <h2 className="truncate text-[17px] font-semibold">{title}</h2>
+          <p className="num mt-1 text-xs text-mute">
+            Created {moment(createdAt).format("DD MMM YYYY")}
+          </p>
         </div>
+        <InterviewStatusTag status={status} />
       </div>
 
-      <p className="text-sm text-foreground-secondary mt-3 min-h-[70px]">
-        {description.length > 100
-          ? description.slice(0, 100) + "..."
-          : description}
+      <p className="min-h-[42px] text-sm leading-normal text-mute">
+        {description.length > 100 ? description.slice(0, 100) + "…" : description}
       </p>
 
-      <div className="flex items-center mt-2 space-x-3">
-        <div className="flex items-center space-x-1.5">
-          <TfiTimer className="text-foreground-secondary" />
-          <h4 className="text-xs font-medium text-foreground-secondary">
-            Duration: <span className="text-semibold">{duration} mins</span>
-          </h4>
-        </div>
-
-        <div className="flex items-center space-x-1.5">
-          <HiOutlineClipboardList className="text-foreground-secondary" />
-          <h4 className="text-xs font-medium text-foreground-secondary">
-            Questions:{" "}
-            <span className="text-semibold">{numberOfQuestions}</span>
-          </h4>
-        </div>
-
+      <div className="num flex flex-wrap gap-x-[18px] gap-y-1 text-xs text-mute">
+        <span>
+          <b className="font-medium text-ink">{duration}</b> min
+        </span>
+        <span>
+          <b className="font-medium text-ink">{numberOfQuestions}</b> questions
+        </span>
         {allowViewDetails && (
-          <div className="flex items-center space-x-1.5">
-            <FaUser className="text-foreground-secondary" />
-            <h4 className="text-xs font-medium text-foreground-secondary">
-              <span className="text-semibold">{numberOfCandidates}</span>
-            </h4>
-          </div>
+          <span>
+            <b className="font-medium text-ink">{numberOfCandidates ?? 0}</b>{" "}
+            {numberOfCandidates === 1 ? "candidate" : "candidates"}
+          </span>
         )}
       </div>
 
-      <div className="flex items-center mt-3">
-        <MdContentCopy
-          className="text-lg text-primary cursor-pointer mr-1"
-          onClick={handleCopyLink}
-        />
-
+      <div className="flex h-[34px] items-center gap-2 rounded-lg border border-edge bg-app pl-3 pr-1">
         <Link
           href={interviewUrl}
-          className="text-xs font-medium hover:underline text-primary max-w-[65%] truncate inline-block align-middle mr-auto"
           target="_blank"
           title={interviewUrl}
+          className="num min-w-0 flex-1 truncate text-xs text-mute hover:text-ink"
         >
-          {interviewUrl}
+          {shownUrl}
         </Link>
-
         <button
-          onClick={handleShare}
-          className="base-button p-2 flex items-center space-x-2 rounded-lg"
+          onClick={handleCopyLink}
+          aria-label="Copy interview link"
+          className="grid h-[26px] w-[26px] shrink-0 cursor-pointer place-items-center rounded-md bg-raised text-ink transition-colors hover:bg-line"
         >
-          <IoMdShareAlt className="text-xl" />
-          Share
+          <LuCopy className="text-sm" />
         </button>
       </div>
 
-      {allowViewDetails && (
-        <Link
-          href={`/manage-interview/${interviewId}`}
-          target="_blank"
-          className="base-outline w-full mt-4 p-2 flex items-center justify-center space-x-2 rounded-lg"
-        >
-          View
-          <MdArrowForward className="text-xl" />
-        </Link>
-      )}
-    </div>
+      <div className="flex justify-end gap-2">
+        <button onClick={handleShare} className="btn-ghost">
+          <LuShare className="text-sm" />
+          Share
+        </button>
+
+        {allowViewDetails && (
+          <Link
+            href={`/manage-interview/${interviewId}`}
+            className="btn-ghost border-signal text-signal hover:bg-signal/10"
+          >
+            View
+          </Link>
+        )}
+      </div>
+    </article>
   );
 };
 

@@ -31,7 +31,16 @@ const StripePaymentWrapper = ({
         amount: convertToSubcurrency(amount),
         currency: "usd",
         appearance: {
-          theme: "flat",
+          theme: "night",
+          variables: {
+            colorPrimary: "#c6f432",
+            colorBackground: "#0e1117",
+            colorText: "#e7e9ee",
+            colorTextSecondary: "#8b91a0",
+            colorDanger: "#f2716b",
+            borderRadius: "8px",
+            fontFamily: "Inter, system-ui, sans-serif",
+          },
         },
       }}
     >

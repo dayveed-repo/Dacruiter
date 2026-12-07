@@ -1,5 +1,4 @@
 "use client";
-import { config } from "@/app/config/toast";
 import {
   PaymentElement,
   useElements,
@@ -7,6 +6,9 @@ import {
 } from "@stripe/react-stripe-js";
 import React, { Dispatch, SetStateAction, useState } from "react";
 import toast from "react-hot-toast";
+import { refreshUser } from "@/app/hooks/getUser";
+import Spinner from "../Spinner";
+import { Skeleton } from "../ui/Skeleton";
 
 const StripeCheckout = ({
   clientSecret,
@@ -55,58 +57,53 @@ const StripeCheckout = ({
     });
 
     if (error) {
-      // This point is only reached if there's an immediate error when
-      // confirming the payment. Show the error to your customer (for example, payment details incomplete)
+      // Only reached on an immediate error confirming the payment, e.g. incomplete card details.
       setErrorMessage(error.message || "Failed to process payment");
-      toast.error("Failed to process payment", config);
+      toast.error("Failed to process payment");
     } else {
-      // The payment UI automatically closes with a success animation.
-      // Your customer is redirected to your `return_url`.
-
       if (onClose) {
         onClose();
       }
 
-      toast.success("Your payment was processed successfully", config);
+      toast.success("Your payment was processed successfully");
       console.log("PaymentIntent:", paymentIntent);
       if (setrefreshHistory) {
         setrefreshHistory(Math.random());
       }
+      // Credits are added by the payment webhook, so give it a moment.
+      setTimeout(refreshUser, 3000);
     }
 
     setLoading(false);
   };
+
   return (
     <>
       {!clientSecret || !stripe || !elements ? (
-        <div className="flex items-center justify-center min-h-40">
-          <div
-            className="inline-block h-8 w-8 animate-spin rounded-full border-4 border-solid border-current border-e-transparent align-[-0.125em] text-surface motion-reduce:animate-[spin_1.5s_linear_infinite] dark:text-white"
-            role="status"
-          >
-            <span className="!absolute !-m-px !h-px !w-px !overflow-hidden !whitespace-nowrap !border-0 !p-0 ![clip:rect(0,0,0,0)]">
-              Loading...
-            </span>
+        <div role="status" aria-label="Loading payment form" className="space-y-3">
+          <Skeleton className="h-10 w-full" />
+          <div className="grid grid-cols-2 gap-2">
+            <Skeleton className="h-10" />
+            <Skeleton className="h-10" />
           </div>
         </div>
       ) : (
-        <form onSubmit={handleSubmit}>
-          {clientSecret && <PaymentElement />}
+        <form onSubmit={handleSubmit} className="flex flex-col gap-4">
+          <PaymentElement />
 
-          {errorMessage && (
-            <div className="text-[#FE2C37] text-sm mt-2">{errorMessage}</div>
-          )}
+          {errorMessage && <p className="error-text !mt-0">{errorMessage}</p>}
 
-          <button
-            className="base-button w-full mt-5 rounded"
-            type="submit"
-            disabled={loading}
-          >
-            {loading
-              ? "Processing..."
-              : `Pay $${amount.toLocaleString(undefined, {
-                  maximumFractionDigits: 2,
-                })}`}
+          <button className="btn btn-lg w-full" type="submit" disabled={loading}>
+            {loading ? (
+              <>
+                <Spinner /> Processing…
+              </>
+            ) : (
+              `Pay $${amount.toLocaleString(undefined, {
+                minimumFractionDigits: 2,
+                maximumFractionDigits: 2,
+              })}`
+            )}
           </button>
         </form>
       )}

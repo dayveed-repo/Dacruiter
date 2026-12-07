@@ -1,62 +1,67 @@
-import { supabase } from "@/app/config/superbase.config";
 import { NextRequest, NextResponse } from "next/server";
+import { supabaseAdmin } from "@/app/config/supabaseAdmin";
+import { getRequestUser } from "@/app/helpers/server/auth";
 
 // GET /api/get-interview?interviewId=INTERVIEW_ID
+//
+// Candidates get a public view (no questions, rubrics or recruiter details).
+// The owning recruiter, identified by their access token, gets the full row.
+const PUBLIC_FIELDS = [
+  "id",
+  "interviewId",
+  "title",
+  "description",
+  "duration",
+  "numberOfQuestions",
+  "interviewTypes",
+  "otherSkills",
+  "status",
+  "expiresAt",
+  "limitedApplicants",
+  "maxNumberOfApplicants",
+];
+
 export async function GET(req: NextRequest) {
-  const { searchParams } = new URL(req.url);
-  const id = searchParams.get("interviewId");
+  const id = new URL(req.url).searchParams.get("interviewId");
 
   try {
     if (!id) {
-      return NextResponse.json(
-        { error: "Interview ID is required." },
-        { status: 400 }
-      );
+      return NextResponse.json({ error: "Interview ID is required." }, { status: 400 });
     }
 
-    const { data, error } = await supabase
+    const { data, error } = await supabaseAdmin
       .from("interviews")
       .select("*")
       .eq("interviewId", id)
-      .single();
+      .maybeSingle();
 
     if (error) {
-      console.error("Supabase error:", error);
-      if (error.code === "PGRST116") {
-        // Not found
-        return NextResponse.json(
-          { error: "Interview not found." },
-          { status: 404 }
-        );
-      }
-      return NextResponse.json(
-        { error: "Failed to fetch interview." },
-        { status: 400 }
-      );
+      console.error("get-interview error", error);
+      return NextResponse.json({ error: "Failed to fetch interview." }, { status: 400 });
+    }
+    if (!data) {
+      return NextResponse.json({ error: "Interview not found." }, { status: 404 });
     }
 
-    const sessions = await supabase
+    const { count } = await supabaseAdmin
       .from("interviewSessions")
-      .select("*", { count: "exact" }) // options: exact | planned | estimated
-      .eq("interviewId", id);
+      .select("id", { count: "exact", head: true })
+      .eq("interviewId", id)
+      .neq("status", "abandoned");
 
-    if (!sessions || sessions.error) {
-      console.error("Error fetching sessions count:", error);
-      return NextResponse.json(
-        { error: "Failed to fetch interview." },
-        { status: 400 }
-      );
-    }
+    const user = await getRequestUser(req);
+    const isOwner = !!user && user.id === data.userSupabaseId;
+
+    const interview = isOwner
+      ? data
+      : Object.fromEntries(PUBLIC_FIELDS.map((k) => [k, data[k]]));
 
     return NextResponse.json(
-      { success: true, interview: data, sessionCount: sessions.count },
+      { success: true, interview, sessionCount: count || 0, isOwner },
       { status: 200 }
     );
   } catch (error) {
-    console.error("Error fetching interview:", error);
-    return NextResponse.json(
-      { error: "An unexpected error occurred." },
-      { status: 500 }
-    );
+    console.error("get-interview error", error);
+    return NextResponse.json({ error: "An unexpected error occurred." }, { status: 500 });
   }
 }

@@ -1,18 +1,21 @@
 "use client";
 import { supabase } from "@/app/config/superbase.config";
 import { escapeForILike } from "@/app/helpers/general";
-import React, { useEffect, useState } from "react";
-import Spinner from "../Spinner";
-import InterviewCard from "./InterviewCard";
+import Link from "next/link";
+import React, { useEffect, useRef, useState } from "react";
+import { LuPlus, LuSearch, LuChevronDown } from "react-icons/lu";
+import InterviewCard, { InterviewCardSkeleton } from "./InterviewCard";
+
+const PAGE_SIZE = 12;
 
 const InterviewLists = ({
-  pageDesc,
+  heading = "My interviews",
   showStatusFilter,
   allowViewInterview,
   userSupabaseId,
   userbased,
 }: {
-  pageDesc: string;
+  heading?: string;
   showStatusFilter: boolean;
   allowViewInterview: boolean;
   userSupabaseId?: string;
@@ -23,24 +26,27 @@ const InterviewLists = ({
     endDate: "",
     title: "",
     status: "active",
-    skills: "",
   });
-  const [paginationInfo, setPaginationInfo] = useState({
-    total: 0,
-    skip: 0,
-    limit: 12,
-  });
+  // Title is debounced so we don't query on every keystroke.
+  const [debouncedTitle, setDebouncedTitle] = useState("");
   const [interviews, setInterviews] = useState<any[]>([]);
-  const [loading, setLoading] = useState(false);
-  const [initialized, setinitialized] = useState(false);
-  const [hasMore, setHasMore] = useState(true);
+  const [total, setTotal] = useState(0);
+  const [loading, setLoading] = useState(true);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const requestId = useRef(0);
+
+  useEffect(() => {
+    const t = setTimeout(() => setDebouncedTitle(filterData.title), 300);
+    return () => clearTimeout(t);
+  }, [filterData.title]);
 
   const fetchInterviews = async (loadMore = false) => {
-    if (loading || (userbased && !userSupabaseId)) return;
-    setLoading(true);
+    if (userbased && !userSupabaseId) return;
 
-    const skip = paginationInfo.skip;
-    const limit = paginationInfo.limit;
+    const myRequest = ++requestId.current;
+    loadMore ? setLoadingMore(true) : setLoading(true);
+
+    const offset = loadMore ? interviews.length : 0;
 
     let query = supabase
       .from("interviews")
@@ -52,159 +58,149 @@ const InterviewLists = ({
     if (userSupabaseId) {
       query = query.eq("userSupabaseId", userSupabaseId);
     }
-
     if (filterData.status) {
       query = query.eq("status", filterData.status);
     }
-    if (filterData.title) {
-      const escapedTitle = escapeForILike(filterData.title);
-      query = query.ilike("title", `%${escapedTitle}%`);
+    if (debouncedTitle) {
+      query = query.ilike("title", `%${escapeForILike(debouncedTitle)}%`);
     }
     if (filterData.startDate) {
       query = query.gte("createdAt", filterData.startDate);
     }
     if (filterData.endDate) {
-      query = query.lte("createdAt", filterData.endDate);
+      // Include the whole end day.
+      query = query.lte("createdAt", `${filterData.endDate}T23:59:59.999`);
     }
 
-    query = query.range(skip, skip + limit - 1);
+    query = query.order("createdAt", { ascending: false }).range(offset, offset + PAGE_SIZE - 1);
 
     const { data, count, error } = await query;
-    setinitialized(true);
+
+    // A newer request started while this one was in flight.
+    if (myRequest !== requestId.current) return;
 
     if (!error && data) {
       setInterviews((prev) => (loadMore ? [...prev, ...data] : data));
-
-      const newSkip = loadMore ? skip + limit : skip;
-
-      setPaginationInfo({
-        ...paginationInfo,
-        total: count || 0,
-        skip: newSkip,
-      });
-
-      // ✅ if no more results left
-      if (newSkip >= (count || 0)) {
-        setHasMore(false);
-      }
+      setTotal(count || 0);
     } else {
       console.error("Error fetching interviews:", error);
     }
 
     setLoading(false);
-  };
-
-  const handleScroll = (e: React.UIEvent<HTMLDivElement>) => {
-    const { scrollTop, scrollHeight, clientHeight } = e.currentTarget;
-
-    if (scrollTop + clientHeight >= scrollHeight - 50 && hasMore && !loading) {
-      fetchInterviews(true);
-    }
+    setLoadingMore(false);
   };
 
   useEffect(() => {
-    setPaginationInfo({
-      total: 0,
-      skip: 0,
-      limit: 12,
-    });
     fetchInterviews(false);
-  }, [filterData, userSupabaseId]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [debouncedTitle, filterData.status, filterData.startDate, filterData.endDate, userSupabaseId]);
+
+  const hasMore = interviews.length < total;
 
   return (
-    <div className="py-3" onScroll={handleScroll}>
-      <p className="text-sm font-medium text-foreground-secondary">
-        {pageDesc}
-      </p>
+    <div className="mx-auto flex max-w-[1100px] flex-col gap-[22px]">
+      <div className="flex flex-wrap items-center justify-between gap-4">
+        <h1 className="text-[28px] font-bold tracking-[-0.02em]">{heading}</h1>
+        {allowViewInterview && (
+          <Link href="/create-interview" className="btn">
+            <LuPlus className="text-base" strokeWidth={2.4} />
+            New interview
+          </Link>
+        )}
+      </div>
 
-      <div className="flex mt-3 flex-wrap md:flex-none items-center  gap-3 bg-white px-2 py-3 rounded-lg shadow-sm">
-        <div className="space-y-1 md:w-auto w-[48%]">
-          <p className="text-sm text-foreground-secondary">Job Title</p>
+      <div className="flex flex-wrap items-center gap-2.5">
+        <div className="relative min-w-[240px] flex-1 basis-[280px]">
+          <LuSearch className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-base text-mute" />
           <input
+            type="search"
+            aria-label="Search by title"
+            placeholder="Search by title"
             value={filterData.title}
-            onChange={(e) =>
-              setfilterData({ ...filterData, title: e.target.value })
-            }
-            type="text"
-            className="formInput"
+            onChange={(e) => setfilterData({ ...filterData, title: e.target.value })}
+            className="field !h-[38px] !pl-9"
           />
         </div>
 
         {showStatusFilter && (
-          <div className="space-y-1 md:w-auto w-[48%]">
-            <p className="text-sm text-foreground-secondary">Status</p>
+          <div className="relative">
             <select
-              className="formInput"
+              aria-label="Status"
+              className="field !h-[38px] w-[150px] cursor-pointer appearance-none !pr-8"
               value={filterData.status}
-              onChange={(e) =>
-                setfilterData({ ...filterData, status: e.target.value })
-              }
+              onChange={(e) => setfilterData({ ...filterData, status: e.target.value })}
             >
-              <option value="">All</option>
-              <option value="active">Active</option>
-              <option value="closed">Closed</option>
+              <option value="">Status: All</option>
+              <option value="active">Status: Active</option>
+              <option value="closed">Status: Closed</option>
             </select>
+            <LuChevronDown className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-sm text-mute" />
           </div>
         )}
 
-        <div className="space-y-1 md:w-auto w-[48%]">
-          <p className="text-sm text-foreground-secondary">Start Date</p>
-          <input
-            value={filterData.startDate}
-            onChange={(e) =>
-              setfilterData({ ...filterData, startDate: e.target.value })
-            }
-            type="date"
-            className="formInput"
-          />
-        </div>
-
-        <div className="space-y-1  md:w-auto w-[48%]">
-          <p className="text-sm text-foreground-secondary">End Date</p>
-          <input
-            value={filterData.endDate}
-            onChange={(e) =>
-              setfilterData({ ...filterData, endDate: e.target.value })
-            }
-            type="date"
-            className="formInput"
-          />
-        </div>
+        <input
+          type="date"
+          aria-label="Start date"
+          title="Start date"
+          value={filterData.startDate}
+          max={filterData.endDate || undefined}
+          onChange={(e) => setfilterData({ ...filterData, startDate: e.target.value })}
+          className="field num !h-[38px] w-[150px] text-[13px]"
+        />
+        <input
+          type="date"
+          aria-label="End date"
+          title="End date"
+          value={filterData.endDate}
+          min={filterData.startDate || undefined}
+          onChange={(e) => setfilterData({ ...filterData, endDate: e.target.value })}
+          className="field num !h-[38px] w-[150px] text-[13px]"
+        />
       </div>
 
-      <div className="mt-4">
-        {loading && (
-          <div className="w-full text-center text-sm">
-            <span className="inline-block align-middle mr-2">
-              <Spinner />
-            </span>
-            Fetching Interviews...
-          </div>
-        )}
+      {!loading && (
+        <p className="num -mt-2 text-xs text-mute" aria-live="polite">
+          {total} {total === 1 ? "interview" : "interviews"}
+        </p>
+      )}
 
-        <div className="mb-2 grid grid-cols-1 md:grid-cols-3 gap-4">
-          {interviews.map((interview) => (
-            <InterviewCard
-              key={interview.id}
-              status={interview.status}
-              createdAt={interview.createdAt}
-              title={interview.title}
-              description={interview.description}
-              allowViewDetails={allowViewInterview}
-              duration={interview.duration}
-              interviewId={interview.interviewId}
-              numberOfQuestions={interview.numberOfQuestions}
-              numberOfCandidates={interview?.interviewSessions?.length}
-            />
-          ))}
-        </div>
-
-        {!interviews.length && initialized ? (
-          <p className="text-center font-medium py-4">No Results Found</p>
-        ) : (
-          ""
-        )}
+      <div className="grid grid-cols-1 gap-3.5 lg:grid-cols-2">
+        {loading
+          ? Array.from({ length: 4 }).map((_, i) => <InterviewCardSkeleton key={i} />)
+          : interviews.map((interview) => (
+              <InterviewCard
+                key={interview.id}
+                status={interview.status}
+                createdAt={interview.createdAt}
+                title={interview.title}
+                description={interview.description}
+                allowViewDetails={allowViewInterview}
+                duration={interview.duration}
+                interviewId={interview.interviewId}
+                numberOfQuestions={interview.numberOfQuestions}
+                numberOfCandidates={interview?.interviewSessions?.length}
+              />
+            ))}
       </div>
+
+      {!loading && !interviews.length && (
+        <div className="panel-dashed flex flex-col gap-1.5 p-[18px]">
+          <p className="text-sm font-semibold">No interviews match</p>
+          <p className="text-[13px] text-mute">Clear the search or change the status filter.</p>
+        </div>
+      )}
+
+      {!loading && hasMore && (
+        <div className="flex justify-center">
+          <button
+            onClick={() => fetchInterviews(true)}
+            disabled={loadingMore}
+            className="btn-secondary"
+          >
+            {loadingMore ? "Loading…" : "Load more"}
+          </button>
+        </div>
+      )}
     </div>
   );
 };

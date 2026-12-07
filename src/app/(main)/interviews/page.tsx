@@ -9,7 +9,6 @@ const Inverviews = () => {
     <InterviewLists
       userSupabaseId={dbUser.supabaseUserId}
       allowViewInterview={true}
-      pageDesc="Manage all interviews on your account and view details about applied candidates"
       showStatusFilter={true}
       userbased={true}
     />

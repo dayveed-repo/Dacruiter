@@ -1,17 +1,39 @@
 "use client";
 import { bucketName, supabase } from "@/app/config/superbase.config";
-import Image from "next/image";
 import React, { FormEvent, useEffect, useState } from "react";
-import { FaCamera } from "react-icons/fa";
-import toast, { Toaster } from "react-hot-toast";
+import toast from "react-hot-toast";
+import { LuChevronDown, LuLock, LuPlus } from "react-icons/lu";
 import { getDBUser, saveDBUser } from "@/app/helpers/user";
-import useUser from "@/app/hooks/getUser";
-import { config } from "@/app/config/toast";
+import useUser, { refreshUser } from "@/app/hooks/getUser";
+import Avatar from "@/app/components/ui/Avatar";
 import Spinner from "@/app/components/Spinner";
+import { Skeleton } from "@/app/components/ui/Skeleton";
+
+const Row = ({
+  label,
+  hint,
+  htmlFor,
+  children,
+}: {
+  label: string;
+  hint?: string;
+  htmlFor?: string;
+  children: React.ReactNode;
+}) => (
+  <div className="grid items-start gap-2 border-t border-hair px-[26px] py-[22px] first:border-t-0 md:grid-cols-[220px_minmax(0,1fr)] md:gap-7">
+    <div>
+      <label htmlFor={htmlFor} className="text-sm font-medium">
+        {label}
+      </label>
+      {hint && <p className="mt-1 text-[13px] leading-snug text-mute">{hint}</p>}
+    </div>
+    <div>{children}</div>
+  </div>
+);
 
 const Settings = () => {
   const [preview, setPreview] = useState<string | null>(null);
-  const [loadingData, setloadingData] = useState(false);
+  const [loadingData, setloadingData] = useState(true);
   const [profileData, setprofileData] = useState({
     email: "",
     username: "",
@@ -35,9 +57,8 @@ const Settings = () => {
 
       if (!user || user?.error) {
         setPreview(null);
-        setUploading(false);
-        // toast
         toast.error(user?.error?.message || "Failed to upload picture");
+        return;
       }
       const fileExt = file.name.split(".").pop();
       const fileName = `${user.data?.user?.id}.${fileExt}`;
@@ -48,16 +69,14 @@ const Settings = () => {
         .upload(fileName, file, { upsert: true });
 
       if (uploadError) {
-        setUploading(false);
         setPreview(null);
         console.log(uploadError);
         toast.error("Failed to upload picture");
+        return;
       }
 
       // Get public URL
-      const { data } = await supabase.storage
-        .from(bucketName || "")
-        .getPublicUrl(fileName);
+      const { data } = await supabase.storage.from(bucketName || "").getPublicUrl(fileName);
       setuploadedUrl(data.publicUrl);
     } catch (err) {
       toast.error("Failed to upload picture");
@@ -89,17 +108,17 @@ const Settings = () => {
       );
 
       if (!dbUser || dbUser?.error) {
-        toast.error("Failed to save profile", config);
-        setsaving(false);
-        return console.error(dbUser.error);
+        toast.error("Failed to save profile");
+        console.error(dbUser.error);
       } else {
-        setsaving(false);
-        toast.success("Saved Profile successfully", config);
+        toast.success("Saved Profile successfully");
+        refreshUser(); // so the sidebar shows the new name and photo
       }
     } catch (error) {
-      toast.error("Failed to save profile", config);
+      toast.error("Failed to save profile");
       console.error(error);
     }
+    setsaving(false);
   };
 
   const fetchProfile = async () => {
@@ -116,7 +135,7 @@ const Settings = () => {
 
       setuploadedUrl(tempUser.user?.profileImageUrl);
     } else {
-      toast.error("Failed to fetch profile", config);
+      toast.error("Failed to fetch profile");
     }
     setloadingData(false);
   };
@@ -125,123 +144,120 @@ const Settings = () => {
     if (user.id) {
       fetchProfile();
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [user.id]);
 
+  const busy = loadingData || !user.id;
+
   return (
-    <div className="py-3">
-      <form
-        className="md:w-[60%] md:max-w-2xl rounded-2xl shadow-md bg-white p-5 mx-auto"
-        onSubmit={submitProfile}
-      >
-        <Toaster />
+    <div className="mx-auto flex max-w-[980px] flex-col gap-[22px]">
+      <div>
+        <h1 className="text-[28px] font-bold tracking-[-0.02em]">Profile</h1>
+        <p className="mt-1.5 text-[15px] text-mute">How you appear in Danq.</p>
+      </div>
 
-        <div className="flex items-center space-x-4 mb-6">
-          <h2 className="text-2xl font-bold  text-primary font-lato">
-            Profile
-          </h2>
-
-          {loadingData && (
-            <div className="text-center text-sm">
-              <span className="inline-block align-middle mr-2">
-                <Spinner />
+      <form className="panel" onSubmit={submitProfile}>
+        <Row label="Profile image" hint="Click the image to upload a new one.">
+          <div className="flex items-center gap-4">
+            <label htmlFor="profileImage" className="relative cursor-pointer">
+              {busy ? (
+                <Skeleton className="h-[72px] w-[72px] rounded-full" />
+              ) : (
+                <Avatar
+                  name={profileData.username}
+                  src={preview || uploadedUrl || undefined}
+                  className="h-[72px] w-[72px] text-[22px]"
+                />
+              )}
+              <span
+                aria-hidden
+                className="absolute -bottom-0.5 -right-0.5 grid h-[26px] w-[26px] place-items-center rounded-full border-[3px] border-panel bg-signal text-canvas"
+              >
+                {uploading ? <Spinner className="h-3 w-3" /> : <LuPlus className="text-xs" strokeWidth={2.6} />}
               </span>
-              Loading...
+            </label>
+            <label htmlFor="profileImage" className="btn-ghost !h-9 cursor-pointer">
+              Upload image
+            </label>
+            <input
+              type="file"
+              id="profileImage"
+              name="profileImage"
+              accept="image/*"
+              className="sr-only"
+              onChange={handleFileChange}
+            />
+          </div>
+        </Row>
+
+        <Row label="Username" htmlFor="username">
+          {busy ? (
+            <Skeleton className="h-[42px] max-w-[420px]" />
+          ) : (
+            <input
+              type="text"
+              id="username"
+              name="username"
+              className="field max-w-[420px]"
+              placeholder="Enter your username"
+              value={profileData.username}
+              onChange={(e) => setprofileData({ ...profileData, username: e.target.value })}
+            />
+          )}
+        </Row>
+
+        <Row label="Email" htmlFor="email" hint="Can't be changed.">
+          {busy ? (
+            <Skeleton className="h-[42px] max-w-[420px]" />
+          ) : (
+            <div className="relative max-w-[420px]">
+              <input
+                type="text"
+                id="email"
+                name="email"
+                className="field !pr-10"
+                disabled
+                value={profileData.email}
+                readOnly
+              />
+              <LuLock className="absolute right-3.5 top-1/2 -translate-y-1/2 text-[15px] text-dim" />
             </div>
           )}
+        </Row>
+
+        <Row label="Gender" htmlFor="gender">
+          {busy ? (
+            <Skeleton className="h-[42px] max-w-[420px]" />
+          ) : (
+            <div className="relative max-w-[420px]">
+              <select
+                id="gender"
+                name="gender"
+                className="field cursor-pointer appearance-none !pr-9"
+                value={profileData.gender}
+                onChange={(e) => setprofileData({ ...profileData, gender: e.target.value })}
+              >
+                <option value="">Select gender</option>
+                <option value="male">Male</option>
+                <option value="female">Female</option>
+                <option value="other">Other</option>
+              </select>
+              <LuChevronDown className="pointer-events-none absolute right-3.5 top-1/2 -translate-y-1/2 text-sm text-mute" />
+            </div>
+          )}
+        </Row>
+
+        <div className="flex justify-end border-t border-hair px-[26px] py-[18px]">
+          <button type="submit" className="btn" disabled={saving || uploading || busy}>
+            {saving ? (
+              <>
+                <Spinner /> Saving…
+              </>
+            ) : (
+              "Save changes"
+            )}
+          </button>
         </div>
-
-        <div className="mb-5">
-          <div className="flex flex-col items-center w-full">
-            <label className="block mb-2" htmlFor="profileImage">
-              <div className="relative cursor-pointer w-max h-max">
-                {!preview && !uploadedUrl ? (
-                  <div className="bg-gradient-to-br from-secondary/50 to-primary w-[100px] h-[100px] rounded-full relative" />
-                ) : (
-                  <Image
-                    src={preview || uploadedUrl || ""}
-                    alt={"user"}
-                    height={0}
-                    width={0}
-                    unoptimized
-                    className="w-[100px] h-[100px] object-cover rounded-full relative"
-                  />
-                )}
-
-                <FaCamera className="absolute bottom-[-6px] left-[40%] text-base text-gray-600" />
-              </div>
-            </label>
-
-            <p className="text-label">Profile Image</p>
-          </div>
-
-          <input
-            type="file"
-            id="profileImage"
-            name="profileImage"
-            accept="image/*"
-            hidden
-            onChange={handleFileChange}
-          />
-        </div>
-
-        <div className="mb-5">
-          <label className="block text-label mb-2" htmlFor="username">
-            Username
-          </label>
-          <input
-            type="text"
-            id="username"
-            name="username"
-            className="w-full formInput"
-            placeholder="Enter your username"
-            value={profileData.username}
-            onChange={(e) => {
-              setprofileData({ ...profileData, username: e.target.value });
-            }}
-          />
-        </div>
-
-        <div className="mb-5">
-          <label className="block text-label mb-2" htmlFor="username">
-            Email
-          </label>
-          <input
-            type="text"
-            id="email"
-            name="email"
-            className="w-full formInput opacity-60"
-            disabled
-            value={profileData.email}
-            onChange={(e) => {
-              // setprofileData({ ...profileData, username: e.target.value });
-            }}
-          />
-        </div>
-
-        <div className="mb-8">
-          <label className="block text-label mb-2" htmlFor="gender">
-            Gender
-          </label>
-
-          <select
-            id="gender"
-            name="gender"
-            className="w-full formInput"
-            value={profileData.gender}
-            onChange={(e) => {
-              setprofileData({ ...profileData, gender: e.target.value });
-            }}
-          >
-            <option value="">Select gender</option>
-            <option value="male">Male</option>
-            <option value="female">Female</option>
-            <option value="other">Other</option>
-          </select>
-        </div>
-
-        <button type="submit" className="w-full base-button" disabled={saving}>
-          {saving ? "Processing..." : "Save"}
-        </button>
       </form>
     </div>
   );
